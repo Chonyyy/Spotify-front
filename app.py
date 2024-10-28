@@ -100,7 +100,8 @@ def save_song(
             'album': album, 
             'artist': artist, 
             'client_port': listening_port, 
-            'client_ip': socket.gethostbyname(socket.gethostname())
+            'client_ip': socket.gethostbyname(socket.gethostname()),
+            'chunk_num': 0
         }
     )
 
@@ -128,26 +129,62 @@ def save_song(
         logger.info(f"Received confirmation: {confirmation.decode()}")
         time.sleep(0.2)
         chunk_num += 1
-        while True:
+        while True: 
             chunk = file.file.read(chunk_size)
-            if not chunk:
-                writing_socket.sendto(b'Complete', (server_ip, server_port))
-                logger.info(f'=== FILE TRANSFER COMPLETED {chunk_num - 1}===')
-                break
-            # Send a message to the client before the next chunk
-            writing_socket.sendto(b'Sending next chunk', (server_ip, server_port))
-            logger.info('confirmation message sent')
-            time.sleep(0.2)
+            not_uploaded = True
+            retries = 0
+            retry_time = 5
+            while not_uploaded:
+                try:
+                    if not chunk:
+                        writing_socket.sendto(b'Complete', (server_ip, server_port))
+                        logger.info(f'=== FILE TRANSFER COMPLETED {chunk_num - 1}===')
+                        break
+                    # Send a message to the client before the next chunk
+                    writing_socket.sendto(b'Sending next chunk', (server_ip, server_port))
+                    logger.info('confirmation message sent')
+                    time.sleep(0.2)
 
-            logger.info(f'Sending chunk {chunk_num}')
-            writing_socket.sendto(chunk, (server_ip, server_port))  # Send the chunk to the client
-            logger.info(f'Chunk sent')
+                    logger.info(f'Sending chunk {chunk_num}')
+                    writing_socket.sendto(chunk, (server_ip, server_port))  # Send the chunk to the client
+                    logger.info(f'Chunk sent')
 
-            # Wait for confirmation from the client
-            confirmation, _ = listening_socket.recvfrom(1024)
-            logger.info(f"Received confirmation: {confirmation.decode()}")
-            time.sleep(0.2)
-            chunk_num += 1
+                    # Wait for confirmation from the client
+                    confirmation, _ = listening_socket.recvfrom(1024)
+                    logger.info(f"Received confirmation: {confirmation.decode()}")
+                    time.sleep(0.2)
+                    chunk_num += 1
+                    not_uploaded = False
+                except socket.timeout:
+                    logger.debug(f'socket timeout')#reopen the socket ?????
+                    gateway_url = get_leader_url()
+                    listening_socket, listening_port = _create_udp_socket()
+                    writing_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                    response = requests.post(
+                        f'{gateway_url}/store-song-file', 
+                        json=
+                        {
+                            'title': title, 
+                            'genre': genre, 
+                            'album': album, 
+                            'artist': artist, 
+                            'client_port': listening_port, 
+                            'client_ip': socket.gethostbyname(socket.gethostname()),
+                            'chunk_num': chunk_num
+                        }
+                    )
+                    # Recibir IP y puerto del socket
+                    socket_info = response.json()  
+                    if not 'ip' in socket_info or not 'port' in socket_info:
+                        return JSONResponse(content={'status': 'error', 'message': 'No se recibió información del socket'}, status_code=500)
+                    
+                    server_ip = socket_info.get('ip')
+                    server_port = socket_info.get('port')
+                    logger.info(f'Socket received: {server_ip}:{server_port}')
+                    retries += 1
+                    if retries == 5:
+                        not_uploaded = False
+                    time.sleep(retry_time)
     
     except Exception as e:
         logger.error(f'Error sending file chunks: {e}')
