@@ -139,7 +139,7 @@ def save_song(
                     if not chunk:
                         writing_socket.sendto(b'Complete', (server_ip, server_port))
                         logger.info(f'=== FILE TRANSFER COMPLETED {chunk_num - 1}===')
-                        break
+                        return {'status': 'success', 'message': 'Canción guardada'}
                     # Send a message to the client before the next chunk
                     writing_socket.sendto(b'Sending next chunk', (server_ip, server_port))
                     logger.info('confirmation message sent')
