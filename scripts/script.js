@@ -140,7 +140,7 @@ $(document).ready(function () {
             song_title: query
           })
             .then(response => {
-                const song = response.data;
+                const song = response.data[0];
                 const musicList = $('.music-list .items');
                 musicList.empty();  // Limpia los elementos existentes
 
