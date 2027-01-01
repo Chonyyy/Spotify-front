@@ -69,8 +69,6 @@ La documentación interactiva de la API está en `http://localhost:8000/docs`.
 
 Es un prototipo con fines educativos.
 
-- La canción se guarda bien al subirla, pero la página puede quedarse esperando la respuesta.
-- La búsqueda por título y el filtro por género fallan si el backend tiene más de un nodo de música.
 - La lista muestra todas las canciones, todavía sin páginas ni portadas.
 - Los botones de anterior, siguiente, aleatorio y letra todavía no hacen nada.
 
